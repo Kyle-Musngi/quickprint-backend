@@ -82,7 +82,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'config.wsgi.application'
 
-USE_SQLITE = os.getenv('USE_SQLITE', 'false').strip().lower() == 'true'
+USE_SQLITE = os.getenv('USE_SQLITE', 'true').strip().lower() == 'true'
 DATABASE_URL = os.getenv('DATABASE_URL', '').strip()
 
 if DATABASE_URL and not USE_SQLITE:

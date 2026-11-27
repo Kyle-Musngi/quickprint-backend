@@ -8,12 +8,12 @@ pip install -r requirements.txt
 python manage.py collectstatic --no-input
 python manage.py migrate --no-input
 
-# Seed demo data only in explicitly authorized demonstration environments
-if [ "${ENABLE_DEMO_DATA:-false}" = "true" ]; then
-    echo "ENABLE_DEMO_DATA=true: seeding missing demonstration data..."
+# Seed demo data unless explicitly disabled (ENABLE_DEMO_DATA=false)
+if [ "${ENABLE_DEMO_DATA:-true}" = "true" ]; then
+    echo "Seeding missing demonstration data..."
     python manage.py seed_demo_data
 else
-    echo "ENABLE_DEMO_DATA is not 'true': skipping demo data seeding."
+    echo "ENABLE_DEMO_DATA=false: skipping demo data seeding."
 fi
 
 # Automatically create custom superuser if DJANGO_SUPERUSER_PASSWORD is set in Render

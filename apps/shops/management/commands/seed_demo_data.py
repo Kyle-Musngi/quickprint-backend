@@ -1,3 +1,4 @@
+import os
 from django.core.management.base import BaseCommand
 from django.contrib.auth import get_user_model
 from django.utils import timezone
@@ -19,6 +20,11 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         self.stdout.write("Starting demonstration data seeding...")
 
+        admin_password = os.getenv("DEMO_ADMIN_PASSWORD", "AdminPass123!")
+        student_password = os.getenv("DEMO_STUDENT_PASSWORD", "StudentPass123!")
+        maria_password = os.getenv("DEMO_MARIA_PASSWORD", "MariaPass123!")
+        owner_password = os.getenv("DEMO_OWNER_PASSWORD", "OwnerPass123!")
+
         # 1. Create Administrator
         admin_user, created = User.objects.get_or_create(
             username="admin",
@@ -32,9 +38,9 @@ class Command(BaseCommand):
             }
         )
         if created:
-            admin_user.set_password("AdminPass123!")
+            admin_user.set_password(admin_password)
             admin_user.save()
-            self.stdout.write(self.style.SUCCESS("Created admin user: admin / AdminPass123!"))
+            self.stdout.write(self.style.SUCCESS("Created admin user: admin"))
 
         # 2. Create Customers
         student_user, created = User.objects.get_or_create(
@@ -49,9 +55,9 @@ class Command(BaseCommand):
             }
         )
         if created:
-            student_user.set_password("StudentPass123!")
+            student_user.set_password(student_password)
             student_user.save()
-            self.stdout.write(self.style.SUCCESS("Created customer user: student / StudentPass123!"))
+            self.stdout.write(self.style.SUCCESS("Created customer user: student"))
 
         maria_user, created = User.objects.get_or_create(
             username="maria",
@@ -65,11 +71,11 @@ class Command(BaseCommand):
             }
         )
         if created:
-            maria_user.set_password("MariaPass123!")
+            maria_user.set_password(maria_password)
             maria_user.save()
 
-        # 3. Create Shop Owners
-        taft_owner, _ = User.objects.get_or_create(
+        # 3. Create Shop Owners (only set password on initial creation)
+        taft_owner, created = User.objects.get_or_create(
             username="owner_taft",
             defaults={
                 "email": "owner.taft@quickprint.ph",
@@ -79,10 +85,11 @@ class Command(BaseCommand):
                 "phone_number": "09191112233"
             }
         )
-        taft_owner.set_password("OwnerPass123!")
-        taft_owner.save()
+        if created:
+            taft_owner.set_password(owner_password)
+            taft_owner.save()
 
-        katipunan_owner, _ = User.objects.get_or_create(
+        katipunan_owner, created = User.objects.get_or_create(
             username="owner_katipunan",
             defaults={
                 "email": "owner.katipunan@quickprint.ph",
@@ -92,10 +99,11 @@ class Command(BaseCommand):
                 "phone_number": "09192223344"
             }
         )
-        katipunan_owner.set_password("OwnerPass123!")
-        katipunan_owner.save()
+        if created:
+            katipunan_owner.set_password(owner_password)
+            katipunan_owner.save()
 
-        espana_owner, _ = User.objects.get_or_create(
+        espana_owner, created = User.objects.get_or_create(
             username="owner_espana",
             defaults={
                 "email": "owner.espana@quickprint.ph",
@@ -105,10 +113,11 @@ class Command(BaseCommand):
                 "phone_number": "09193334455"
             }
         )
-        espana_owner.set_password("OwnerPass123!")
-        espana_owner.save()
+        if created:
+            espana_owner.set_password(owner_password)
+            espana_owner.save()
 
-        express_owner, _ = User.objects.get_or_create(
+        express_owner, created = User.objects.get_or_create(
             username="owner_express",
             defaults={
                 "email": "owner.express@quickprint.ph",
@@ -118,10 +127,11 @@ class Command(BaseCommand):
                 "phone_number": "09194445566"
             }
         )
-        express_owner.set_password("OwnerPass123!")
-        express_owner.save()
+        if created:
+            express_owner.set_password(owner_password)
+            express_owner.save()
 
-        corner_owner, _ = User.objects.get_or_create(
+        corner_owner, created = User.objects.get_or_create(
             username="owner_corner",
             defaults={
                 "email": "owner.corner@quickprint.ph",
@@ -131,8 +141,9 @@ class Command(BaseCommand):
                 "phone_number": "09195556677"
             }
         )
-        corner_owner.set_password("OwnerPass123!")
-        corner_owner.save()
+        if created:
+            corner_owner.set_password(owner_password)
+            corner_owner.save()
 
         # 4. Seed Demonstration Shops
         shops_data = [
@@ -246,10 +257,6 @@ class Command(BaseCommand):
                 name=s_info["name"],
                 defaults=s_info
             )
-            if not created:
-                for field, value in s_info.items():
-                    setattr(shop, field, value)
-                shop.save()
             created_shops.append(shop)
 
             # Pricing rules
@@ -292,7 +299,7 @@ class Command(BaseCommand):
             # Operating hours (7 days)
             for day_idx in range(7):
                 is_open = day_idx < 6 if "Saturday" in shop.operating_days else day_idx < 5
-                ShopOperatingHours.objects.update_or_create(
+                ShopOperatingHours.objects.get_or_create(
                     shop=shop,
                     day_of_week=day_idx,
                     defaults={
@@ -403,7 +410,7 @@ class Command(BaseCommand):
             seq.save()
 
         # Seed Notifications
-        student_notification, _ = Notification.objects.get_or_create(
+        Notification.objects.get_or_create(
             recipient=student_user,
             title="Order Ready for Pickup!",
             defaults={
@@ -413,18 +420,5 @@ class Command(BaseCommand):
                 "is_read": False
             }
         )
-        student_notification.message = "Your order #UQP-DEMO-001 is ready for pickup! Present code UQP01 at Cebu Campus Print Hub."
-        student_notification.link = f"/tracking/{order1.id}"
-        student_notification.save(update_fields=["message", "link"])
 
         self.stdout.write(self.style.SUCCESS("Demo data seeded successfully!"))
-        self.stdout.write("---------------------------------------------")
-        self.stdout.write("Admin:        admin / AdminPass123!")
-        self.stdout.write("Customer 1:   student / StudentPass123!")
-        self.stdout.write("Customer 2:   maria / MariaPass123!")
-        self.stdout.write("Shop Owner 1: owner_taft / OwnerPass123!")
-        self.stdout.write("Shop Owner 2: owner_katipunan / OwnerPass123!")
-        self.stdout.write("Shop Owner 3: owner_espana / OwnerPass123!")
-        self.stdout.write("Shop Owner 4: owner_express / OwnerPass123!")
-        self.stdout.write("Shop Owner 5: owner_corner / OwnerPass123!")
-        self.stdout.write("---------------------------------------------")

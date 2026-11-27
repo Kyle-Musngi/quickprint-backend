@@ -82,20 +82,30 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'config.wsgi.application'
 
-DATABASE_URL = os.getenv('DATABASE_URL')
-if DATABASE_URL:
+USE_SQLITE = os.getenv('USE_SQLITE', 'false').strip().lower() == 'true'
+DATABASE_URL = os.getenv('DATABASE_URL', '').strip()
+
+if DATABASE_URL and not USE_SQLITE:
+    is_local_db = any(host in DATABASE_URL for host in ('localhost', '127.0.0.1'))
+    is_postgres = DATABASE_URL.startswith(('postgres://', 'postgresql://'))
     DATABASES = {
         'default': dj_database_url.config(
             default=DATABASE_URL,
             conn_max_age=600,
             conn_health_checks=True,
+            ssl_require=(is_postgres and not is_local_db and not DEBUG),
         )
     }
 else:
+    sqlite_db_path = Path(os.getenv('SQLITE_DB_PATH', str(BASE_DIR / 'db.sqlite3')))
+    sqlite_db_path.parent.mkdir(parents=True, exist_ok=True)
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': BASE_DIR / 'db.sqlite3',
+            'NAME': sqlite_db_path,
+            'OPTIONS': {
+                'timeout': 20,
+            },
         }
     }
 
@@ -116,7 +126,7 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = Path(os.getenv('MEDIA_ROOT_PATH', str(BASE_DIR / 'media')))
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 

@@ -292,3 +292,45 @@ class ShopRatingsAndReviewsTests(TestCase):
         customer.refresh_from_db()
         self.assertEqual(customer.role, User.ROLE_SHOP_OWNER)
 
+
+class DatabaseHealthAndSeedIdempotencyTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+    def test_health_endpoint_reports_database_connected(self):
+        res = self.client.get('/api/v1/health/')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json(), {'status': 'ok', 'database': 'connected'})
+
+    def test_seed_demo_data_is_idempotent_and_preserves_changes(self):
+        from io import StringIO
+        from django.core.management import call_command
+        from apps.orders.models import PrintingOrder
+
+        call_command('seed_demo_data', stdout=StringIO())
+        initial_users = User.objects.count()
+        initial_shops = PrintingShop.objects.count()
+        initial_orders = PrintingOrder.objects.count()
+
+        # Simulate admin approving a pending shop and owner changing password
+        pending_shop = PrintingShop.objects.get(name='Sugbo Student Print Center')
+        pending_shop.status = PrintingShop.STATUS_APPROVED
+        pending_shop.save()
+
+        owner = User.objects.get(username='owner_taft')
+        owner.set_password('CustomOwnerPass999!')
+        owner.save()
+
+        # Re-running seed_demo_data must not duplicate or overwrite changes
+        call_command('seed_demo_data', stdout=StringIO())
+
+        self.assertEqual(User.objects.count(), initial_users)
+        self.assertEqual(PrintingShop.objects.count(), initial_shops)
+        self.assertEqual(PrintingOrder.objects.count(), initial_orders)
+
+        pending_shop.refresh_from_db()
+        self.assertEqual(pending_shop.status, PrintingShop.STATUS_APPROVED)
+
+        owner.refresh_from_db()
+        self.assertTrue(owner.check_password('CustomOwnerPass999!'))
+

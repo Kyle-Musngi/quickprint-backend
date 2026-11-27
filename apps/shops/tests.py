@@ -302,6 +302,21 @@ class DatabaseHealthAndSeedIdempotencyTests(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json(), {'status': 'ok', 'database': 'connected'})
 
+    def test_root_redirects_to_api_root_and_preserves_permissions(self):
+        root_res = self.client.get('/')
+        self.assertEqual(root_res.status_code, 302)
+        self.assertEqual(root_res['Location'], '/api/')
+
+        api_res = self.client.get('/api/')
+        self.assertEqual(api_res.status_code, 200)
+        self.assertEqual(api_res.data['name'], 'Univ Quick Print (UQP) API')
+        self.assertIn('health', api_res.data)
+        self.assertIn('shops', api_res.data)
+
+        # Protected endpoints remain protected without authentication
+        orders_res = self.client.get('/api/v1/orders/')
+        self.assertEqual(orders_res.status_code, 401)
+
     def test_seed_demo_data_is_idempotent_and_preserves_changes(self):
         from io import StringIO
         from django.core.management import call_command
